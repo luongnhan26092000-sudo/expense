@@ -44,12 +44,13 @@ h1{font-size:21px;margin:0;letter-spacing:-.5px}.sub{color:var(--muted);font-siz
     <div class="card"><div class="card-head"><div><div class="card-title">Thu & chi theo tháng</div><div class="card-caption">So sánh dòng tiền trong 6 tháng gần nhất</div></div><div class="legend"><span><i style="background:#17212f"></i>Chi</span><span><i style="background:#a8b8cb"></i>Thu</span></div></div><div class="chart" id="monthlyChart"></div></div>
     <div class="card"><div class="card-head"><div><div class="card-title">Cơ cấu chi tiêu</div><div class="card-caption">Phân bổ theo danh mục</div></div></div><div class="category-layout"><div class="donut" id="donut"><div class="donut-center"><strong id="donutTotal">0 ₫</strong><span>TỔNG CHI</span></div></div><div class="cat-list" id="categoryList"></div></div></div>
   </section>
-  <section class="card table-card"><div class="table-head"><div><div class="card-title">Giao dịch gần đây</div><div class="card-caption">Danh sách thu chi theo danh mục</div></div><div class="card-caption" id="tableCount">0 giao dịch</div></div><div class="table-wrap"><table><thead><tr><th>Ngày</th><th>Danh mục</th><th>Loại</th><th style="text-align:right">Số tiền</th><th></th></tr></thead><tbody id="transactionRows"></tbody></table><div class="empty" id="emptyState">Chưa có giao dịch. Hãy thêm khoản thu hoặc chi đầu tiên.</div></div></section>
+  <section class="card table-card"><div class="table-head"><div><div class="card-title">Giao dịch gần đây</div><div class="card-caption">Danh sách thu chi theo danh mục</div></div><div class="card-caption" id="tableCount">0 giao dịch</div></div><div class="table-wrap"><table><thead><tr><th>Ngày</th><th>Danh mục</th><th>Hình thức</th><th>Loại</th><th style="text-align:right">Số tiền</th><th></th></tr></thead><tbody id="transactionRows"></tbody></table><div class="empty" id="emptyState">Chưa có giao dịch. Hãy thêm khoản thu hoặc chi đầu tiên.</div></div></section>
 </div>
 <div class="modal-back" id="modalBack"><div class="modal"><h2>Thêm khoản thu / chi</h2><form id="transactionForm"><div class="form-grid">
 <div class="field"><label>LOẠI GIAO DỊCH</label><select id="type"><option value="expense">Chi tiêu</option><option value="income">Thu nhập</option></select></div>
 <div class="field"><label>NGÀY</label><input id="date" type="date" required></div>
 <div class="field"><label>DANH MỤC</label><select id="category"></select></div>
+<div class="field"><label>HÌNH THỨC</label><select id="method"><option value="Cash">Cash</option><option value="Banking">Banking</option></select></div>
 <div class="field"><label>SỐ TIỀN (VNĐ)</label><input id="amount" type="number" min="1" step="any" placeholder="100000" required></div>
 </div><div class="modal-actions"><button type="button" class="btn btn-light" id="cancelBtn">Hủy</button><button class="btn btn-dark" type="submit">Lưu giao dịch</button></div></form></div></div>
 <script>
@@ -80,7 +81,7 @@ function render(){
  $("donut").style.background=total?`conic-gradient(${stops.join(",")})`:"#dfe5ec";$("donutTotal").textContent=total?money(total):"0 ₫";
  $("categoryList").innerHTML=cats.length?cats.slice(0,6).map(([name,val],i)=>`<div class="cat-row"><span class="cat-name"><i class="swatch" style="background:${palette[i%palette.length]}"></i>${name}</span><span class="cat-amount">${Math.round(val/total*100)}%</span></div>`).join(""):'<span class="card-caption">Chưa có dữ liệu</span>';
  const sorted=[...data].sort((a,b)=>b.date.localeCompare(a.date));
- $("transactionRows").innerHTML=sorted.map(t=>`<tr><td>${new Date(t.date+"T00:00:00").toLocaleDateString("vi-VN")}</td><td><span class="pill">${escapeHtml(t.category)}</span></td><td class="${t.type==="income"?"type-inc":"type-exp"}">${t.type==="income"?"Thu":"Chi"}</td><td class="amount ${t.type==="income"?"type-inc":"type-exp"}">${t.type==="income"?"+":"−"} ${money(t.amount)}</td><td><button class="delete" data-id="${t.id}" title="Xóa">×</button></td></tr>`).join("");
+ $("transactionRows").innerHTML=sorted.map(t=>`<tr><td>${new Date(t.date+"T00:00:00").toLocaleDateString("vi-VN")}</td><td><span class="pill">${escapeHtml(t.category)}</span></td><td>${t.method||"Cash"}</td><td class="${t.type==="income"?"type-inc":"type-exp"}">${t.type==="income"?"Thu":"Chi"}</td><td class="amount ${t.type==="income"?"type-inc":"type-exp"}">${t.type==="income"?"+":"−"} ${money(t.amount)}</td><td><button class="delete" data-id="${t.id}" title="Xóa">×</button></td></tr>`).join("");
  $("emptyState").style.display=sorted.length?"none":"block";$("tableCount").textContent=sorted.length+" giao dịch";
 }
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
@@ -88,9 +89,9 @@ $("monthFilter").addEventListener("change",render);
 $("addBtn").onclick=()=>{$("date").value=new Date().toISOString().slice(0,10);$("transactionForm").reset();$("date").value=new Date().toISOString().slice(0,10);fillCategories();$("modalBack").classList.add("show")};
 $("cancelBtn").onclick=()=>$("modalBack").classList.remove("show");
 $("modalBack").addEventListener("click",e=>{if(e.target===$("modalBack"))$("modalBack").classList.remove("show")});
-$("transactionForm").onsubmit=e=>{e.preventDefault();transactions.push({id:Date.now().toString(),type:$("type").value,date:$("date").value,category:$("category").value,amount:Number($("amount").value)});$("modalBack").classList.remove("show");save()};
+$("transactionForm").onsubmit=e=>{e.preventDefault();transactions.push({id:Date.now().toString(),type:$("type").value,date:$("date").value,category:$("category").value,method:$("method").value,amount:Number($("amount").value)});$("modalBack").classList.remove("show");save()};
 $("transactionRows").addEventListener("click",e=>{const b=e.target.closest("[data-id]");if(b&&confirm("Xóa giao dịch này?")){transactions=transactions.filter(t=>t.id!==b.dataset.id);save()}});
-$("exportBtn").onclick=()=>{const rows=[["Ngày","Danh mục","Loại","Số tiền"],...transactions.map(t=>[t.date,t.category,t.type==="income"?"Thu":"Chi",t.amount])];const csv="\uFEFF"+rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(",")).join("\n");const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8;"}));a.download="so-chi-tieu.csv";a.click();URL.revokeObjectURL(a.href)};
+$("exportBtn").onclick=()=>{const rows=[["Ngày","Danh mục","Hình thức","Loại","Số tiền"],...transactions.map(t=>[t.date,t.category,t.method||"Cash",t.type==="income"?"Thu":"Chi",t.amount])];const csv="\uFEFF"+rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(",")).join("\n");const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8;"}));a.download="so-chi-tieu.csv";a.click();URL.revokeObjectURL(a.href)};
 render();
 </script>
 </body></html>
